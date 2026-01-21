@@ -22,6 +22,8 @@ window.CreateView = function({ onSaved, initialData }) {
     const [imageStyle, setImageStyle] = useState(IMAGE_STYLES[0]);
     const [details, setDetails] = useState("");
     const [sourceImage, setSourceImage] = useState(null);
+    const [sourceDescription, setSourceDescription] = useState("");
+    const [includeSourceDescription, setIncludeSourceDescription] = useState(true);
 
     const [loadingStep, setLoadingStep] = useState(0); 
     const [generatedData, setGeneratedData] = useState(null);
@@ -44,7 +46,10 @@ window.CreateView = function({ onSaved, initialData }) {
                 }, 50);
             }
             
-            setDetails(initialData.description || "");
+            // Remix Mode setup:
+            setSourceDescription(initialData.description || "");
+            setIncludeSourceDescription(true);
+            setDetails(""); // Clear details so user can input NEW traits
             setSourceImage(initialData.imageUrl);
         }
     }, [initialData, speciesList]);
@@ -136,6 +141,12 @@ window.CreateView = function({ onSaved, initialData }) {
         setShowAddModal(null);
     };
 
+    const handleClearRemix = () => {
+        setSourceImage(null);
+        setSourceDescription("");
+        setIncludeSourceDescription(false);
+    };
+
     const handleSaveItem = async (nameInput, contextInput) => {
         if (!nameInput.trim()) return;
         const newName = nameInput.trim();
@@ -216,7 +227,14 @@ window.CreateView = function({ onSaved, initialData }) {
             const currentSpeciesObj = speciesList.find(s => s.name === selectedSpecies);
             const speciesContext = currentSpeciesObj ? currentSpeciesObj.context : "";
 
-            const textData = await generateCreatureDescription(selectedSpecies, selectedVariant, details, imageStyle, speciesContext);
+            const textData = await generateCreatureDescription(
+                selectedSpecies, 
+                selectedVariant, 
+                details, 
+                imageStyle, 
+                speciesContext,
+                includeSourceDescription ? sourceDescription : ""
+            );
             setGeneratedData({ ...textData, species: selectedSpecies, variant: selectedVariant, imageUrl: null });
             setLoadingStep(2);
             
@@ -300,7 +318,11 @@ window.CreateView = function({ onSaved, initialData }) {
                     details={details}
                     setDetails={setDetails}
                     sourceImage={sourceImage}
-                    setSourceImage={setSourceImage}
+                    setSourceImage={setSourceImage} // Kept for prop compatibility if needed, but we use onClearRemix
+                    onClearRemix={handleClearRemix}
+                    sourceDescription={sourceDescription}
+                    includeSourceDescription={includeSourceDescription}
+                    setIncludeSourceDescription={setIncludeSourceDescription}
                     loadingStep={loadingStep}
                     onGenerate={handleGenerate}
                     onOpenModal={openModal}

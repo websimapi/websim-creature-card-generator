@@ -1,6 +1,6 @@
 window.AI = {};
 
-window.AI.generateCreatureDescription = async function(species, variant, details, imageStyle, speciesContext = "") {
+window.AI.generateCreatureDescription = async function(species, variant, details, imageStyle, speciesContext = "", originalDescription = "") {
     const systemPrompt = `You are a creative writer for a "Creature Card" generator. 
     Your goal is to create a short, whimsical personality profile for an animal or creature based on its species/variant and user-provided traits.
     
@@ -16,6 +16,7 @@ window.AI.generateCreatureDescription = async function(species, variant, details
     Species Context/Lore: ${speciesContext || "Standard for this species"}.
     Variant/Breed: ${variant}.
     Requested Artistic Style: ${imageStyle}.
+    ${originalDescription ? `Original Creature Personality (Use this as a base/inspiration, but adapt to new traits): ${originalDescription}.` : ""}
     Details/Traits: ${details || "Surprise me with something creative!"}.
     Make it unique and engaging.`;
 

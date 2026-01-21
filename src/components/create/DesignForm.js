@@ -6,6 +6,9 @@ window.DesignForm = function({
     imageStyle, setImageStyle,
     details, setDetails,
     sourceImage, setSourceImage,
+    onClearRemix,
+    sourceDescription,
+    includeSourceDescription, setIncludeSourceDescription,
     loadingStep,
     onGenerate,
     onOpenModal,
@@ -90,19 +93,35 @@ window.DesignForm = function({
                         />
                         
                         {sourceImage && (
-                            <div className="bg-lavender/50 rounded-lg p-2 flex items-center gap-3 border border-lavender">
-                                <img src={sourceImage} className="w-10 h-10 rounded-md object-cover bg-white" />
-                                <div className="flex-1">
-                                    <div className="text-[10px] font-bold text-charcoal uppercase">Remixing Source</div>
-                                    <div className="text-[10px] text-gray-500">Image will guide generation</div>
+                            <div className="space-y-2 mb-2">
+                                <div className="bg-lavender/50 rounded-lg p-2 flex items-center gap-3 border border-lavender">
+                                    <img src={sourceImage} className="w-10 h-10 rounded-md object-cover bg-white" />
+                                    <div className="flex-1">
+                                        <div className="text-[10px] font-bold text-charcoal uppercase">Remixing Source</div>
+                                        <div className="text-[10px] text-gray-500">Image will guide generation</div>
+                                    </div>
+                                    <button 
+                                        onClick={onClearRemix || (() => setSourceImage(null))}
+                                        className="text-gray-400 hover:text-red-400 p-1"
+                                        title="Remove source image"
+                                    >
+                                        ✕
+                                    </button>
                                 </div>
-                                <button 
-                                    onClick={() => setSourceImage(null)}
-                                    className="text-gray-400 hover:text-red-400 p-1"
-                                    title="Remove source image"
-                                >
-                                    ✕
-                                </button>
+                                {sourceDescription && (
+                                    <div className="flex items-center gap-2 px-1">
+                                        <input 
+                                            type="checkbox" 
+                                            id="includeDesc"
+                                            checked={includeSourceDescription}
+                                            onChange={(e) => setIncludeSourceDescription(e.target.checked)}
+                                            className="accent-coral rounded cursor-pointer"
+                                        />
+                                        <label htmlFor="includeDesc" className="text-[10px] font-bold text-gray-500 uppercase tracking-wider cursor-pointer select-none">
+                                            Include Original Personality
+                                        </label>
+                                    </div>
+                                )}
                             </div>
                         )}
                         <div className="text-right text-[10px] text-gray-400 mt-1">{300 - details.length} chars left</div>
