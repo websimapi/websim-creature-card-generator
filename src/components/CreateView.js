@@ -49,7 +49,7 @@ window.CreateView = function({ onSaved, initialData }) {
             // Remix Mode setup:
             setSourceDescription(initialData.description || "");
             setIncludeSourceDescription(true);
-            setDetails(""); // Clear details so user can input NEW traits
+            setDetails(initialData.prompt_details || ""); // Populate with original prompt if available
             setSourceImage(initialData.imageUrl);
         }
     }, [initialData, speciesList]);
@@ -235,7 +235,13 @@ window.CreateView = function({ onSaved, initialData }) {
                 speciesContext,
                 includeSourceDescription ? sourceDescription : ""
             );
-            setGeneratedData({ ...textData, species: selectedSpecies, variant: selectedVariant, imageUrl: null });
+            setGeneratedData({ 
+                ...textData, 
+                species: selectedSpecies, 
+                variant: selectedVariant, 
+                imageUrl: null,
+                prompt_details: details 
+            });
             setLoadingStep(2);
             
             // Generate image, passing sourceImage if it exists (for remixing)

@@ -118,7 +118,7 @@ window.DesignForm = function({
                                             className="accent-coral rounded cursor-pointer"
                                         />
                                         <label htmlFor="includeDesc" className="text-[10px] font-bold text-gray-500 uppercase tracking-wider cursor-pointer select-none">
-                                            Include Original Personality
+                                            Include Original Description
                                         </label>
                                     </div>
                                 )}
