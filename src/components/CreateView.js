@@ -27,6 +27,7 @@ window.CreateView = function({ onSaved }) {
     // Modal state for adding new species/variant
     const [showAddModal, setShowAddModal] = useState(null); // 'species' | 'variant' | null
     const [newItemName, setNewItemName] = useState("");
+    const [newItemContext, setNewItemContext] = useState("");
 
     useEffect(() => {
         const loadSpecies = async () => {
@@ -69,7 +70,11 @@ window.CreateView = function({ onSaved }) {
                 alert("Species already exists!");
                 return;
             }
-            newList.push({ name: newName, variants: ["Standard"] });
+            newList.push({ 
+                name: newName, 
+                context: newItemContext.trim(),
+                variants: ["Standard"] 
+            });
             await saveSpeciesData(newList);
             setSpeciesList(newList);
             setSelectedSpecies(newName);
@@ -93,6 +98,7 @@ window.CreateView = function({ onSaved }) {
         }
 
         setNewItemName("");
+        setNewItemContext("");
         setShowAddModal(null);
     };
 
@@ -104,7 +110,10 @@ window.CreateView = function({ onSaved }) {
         setActiveTab('preview'); 
 
         try {
-            const textData = await generateCreatureDescription(selectedSpecies, selectedVariant, details, imageStyle);
+            const currentSpeciesObj = speciesList.find(s => s.name === selectedSpecies);
+            const speciesContext = currentSpeciesObj ? currentSpeciesObj.context : "";
+
+            const textData = await generateCreatureDescription(selectedSpecies, selectedVariant, details, imageStyle, speciesContext);
             setGeneratedData({ ...textData, species: selectedSpecies, variant: selectedVariant, imageUrl: null });
             setLoadingStep(2);
             const imageUrl = await generateCreatureImage(textData.visual_prompt, imageStyle);
@@ -151,15 +160,30 @@ window.CreateView = function({ onSaved }) {
                         <input
                             type="text"
                             autoFocus
-                            placeholder={showAddModal === 'species' ? "E.g. Dragon, Axolotl..." : "E.g. Royal, Spotted..."}
+                            placeholder={showAddModal === 'species' ? "Species Name (e.g. Tree Frog)..." : "Variant Name (e.g. Amazonian)..."}
                             value={newItemName}
                             onChange={(e) => setNewItemName(e.target.value)}
                             onKeyDown={(e) => e.key === 'Enter' && handleAddItem()}
                             className="w-full p-3 bg-mint rounded-xl border-none focus:ring-2 focus:ring-coral mb-4"
                         />
+
+                        {showAddModal === 'species' && (
+                            <div className="mb-4">
+                                <label className="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">
+                                    Species Context / Lore (Optional)
+                                </label>
+                                <textarea
+                                    placeholder="Describe how this species generally looks, behaves, or where they live. This helps the AI understand your custom species better!"
+                                    value={newItemContext}
+                                    onChange={(e) => setNewItemContext(e.target.value)}
+                                    className="w-full p-3 bg-mint rounded-xl border-none focus:ring-2 focus:ring-coral resize-none h-32 text-sm"
+                                />
+                            </div>
+                        )}
+
                         <div className="flex gap-2">
                             <button 
-                                onClick={() => setShowAddModal(null)}
+                                onClick={() => { setShowAddModal(null); setNewItemName(""); setNewItemContext(""); }}
                                 className="flex-1 py-2 text-gray-500 font-bold hover:bg-gray-100 rounded-lg"
                             >
                                 Cancel
