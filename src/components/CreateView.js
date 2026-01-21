@@ -28,6 +28,7 @@ window.CreateView = function({ onSaved }) {
     const [showAddModal, setShowAddModal] = useState(null); // 'species' | 'variant' | null
     const [newItemName, setNewItemName] = useState("");
     const [newItemContext, setNewItemContext] = useState("");
+    const [modalMode, setModalMode] = useState('add'); // 'add' | 'edit'
 
     useEffect(() => {
         const loadSpecies = async () => {
@@ -43,58 +44,137 @@ window.CreateView = function({ onSaved }) {
         loadSpecies();
     }, []);
 
-    // Update variant when species changes
+    // Update variant when species changes (robustly)
     useEffect(() => {
         const species = speciesList.find(s => s.name === selectedSpecies);
-        if (species && species.variants.length > 0) {
-            setSelectedVariant(species.variants[0]);
+        if (species) {
+            // Only change variant if current selection is invalid for this species
+            if (!species.variants.includes(selectedVariant)) {
+                if (species.variants.length > 0) {
+                    setSelectedVariant(species.variants[0]);
+                } else {
+                    setSelectedVariant("");
+                }
+            }
         } else {
             setSelectedVariant("");
         }
-    }, [selectedSpecies, speciesList]);
+    }, [selectedSpecies, speciesList, selectedVariant]);
 
     const getCurrentVariants = () => {
         const species = speciesList.find(s => s.name === selectedSpecies);
         return species ? species.variants : [];
     };
 
-    const handleAddItem = async () => {
-        if (!newItemName.trim()) return;
+    const openModal = (type, mode = 'add') => {
+        setModalMode(mode);
+        setShowAddModal(type);
         
+        if (mode === 'edit') {
+            if (type === 'species') {
+                const current = speciesList.find(s => s.name === selectedSpecies);
+                if (current) {
+                    setNewItemName(current.name);
+                    setNewItemContext(current.context || "");
+                }
+            } else if (type === 'variant') {
+                setNewItemName(selectedVariant);
+                setNewItemContext("");
+            }
+        } else {
+            setNewItemName("");
+            setNewItemContext("");
+        }
+    };
+
+    const handleDeleteItem = async () => {
+        if (!confirm(`Are you sure you want to delete this ${showAddModal === 'species' ? 'species' : 'variant'}?`)) return;
+
+        let newList = [...speciesList];
+        
+        if (showAddModal === 'species') {
+            newList = newList.filter(s => s.name !== selectedSpecies);
+            await saveSpeciesData(newList);
+            setSpeciesList(newList);
+            if (newList.length > 0) setSelectedSpecies(newList[0].name);
+            else setSelectedSpecies("");
+        } else if (showAddModal === 'variant') {
+             const speciesIndex = newList.findIndex(s => s.name === selectedSpecies);
+             if (speciesIndex === -1) return;
+             
+             const variants = newList[speciesIndex].variants.filter(v => v !== selectedVariant);
+             newList[speciesIndex] = { ...newList[speciesIndex], variants };
+             
+             await saveSpeciesData(newList);
+             setSpeciesList(newList);
+             if (variants.length > 0) setSelectedVariant(variants[0]);
+             else setSelectedVariant("");
+        }
+        setShowAddModal(null);
+    };
+
+    const handleSaveItem = async () => {
+        if (!newItemName.trim()) return;
         const newName = newItemName.trim();
         let newList = [...speciesList];
 
         if (showAddModal === 'species') {
-            // Check duplicate
-            if (newList.some(s => s.name.toLowerCase() === newName.toLowerCase())) {
-                alert("Species already exists!");
-                return;
+            if (modalMode === 'add') {
+                if (newList.some(s => s.name.toLowerCase() === newName.toLowerCase())) {
+                    alert("Species already exists!");
+                    return;
+                }
+                newList.push({ name: newName, context: newItemContext.trim(), variants: ["Standard"] });
+                await saveSpeciesData(newList);
+                setSpeciesList(newList);
+                setSelectedSpecies(newName);
+            } else {
+                // Edit
+                const index = newList.findIndex(s => s.name === selectedSpecies);
+                if (index !== -1) {
+                    if (selectedSpecies.toLowerCase() !== newName.toLowerCase() && 
+                        newList.some(s => s.name.toLowerCase() === newName.toLowerCase())) {
+                        alert("Species name already exists!");
+                        return;
+                    }
+                    newList[index] = { ...newList[index], name: newName, context: newItemContext.trim() };
+                    await saveSpeciesData(newList);
+                    setSpeciesList(newList);
+                    setSelectedSpecies(newName);
+                }
             }
-            newList.push({ 
-                name: newName, 
-                context: newItemContext.trim(),
-                variants: ["Standard"] 
-            });
-            await saveSpeciesData(newList);
-            setSpeciesList(newList);
-            setSelectedSpecies(newName);
         } else if (showAddModal === 'variant') {
             const speciesIndex = newList.findIndex(s => s.name === selectedSpecies);
             if (speciesIndex === -1) return;
             
-            const variants = newList[speciesIndex].variants;
-            if (variants.some(v => v.toLowerCase() === newName.toLowerCase())) {
-                alert("Variant already exists!");
-                return;
+            let variants = [...newList[speciesIndex].variants];
+            
+            if (modalMode === 'add') {
+                if (variants.some(v => v.toLowerCase() === newName.toLowerCase())) {
+                    alert("Variant already exists!");
+                    return;
+                }
+                variants.push(newName);
+                newList[speciesIndex] = { ...newList[speciesIndex], variants };
+                await saveSpeciesData(newList);
+                setSpeciesList(newList);
+                setSelectedVariant(newName);
+            } else {
+                // Edit
+                const vIndex = variants.findIndex(v => v === selectedVariant);
+                if (vIndex !== -1) {
+                    if (selectedVariant.toLowerCase() !== newName.toLowerCase() && 
+                        variants.some(v => v.toLowerCase() === newName.toLowerCase())) {
+                        alert("Variant name already exists!");
+                        return;
+                    }
+                    variants[vIndex] = newName;
+                    newList[speciesIndex] = { ...newList[speciesIndex], variants };
+                    await saveSpeciesData(newList);
+                    setSpeciesList(newList);
+                    setSelectedVariant(newName);
+                }
             }
-            
-            // Create deep copy for immutability
-            const updatedSpecies = { ...newList[speciesIndex], variants: [...variants, newName] };
-            newList[speciesIndex] = updatedSpecies;
-            
-            await saveSpeciesData(newList);
-            setSpeciesList(newList);
-            setSelectedVariant(newName);
         }
 
         setNewItemName("");
@@ -150,20 +230,28 @@ window.CreateView = function({ onSaved }) {
     return (
         <div className="h-full flex flex-col p-2 md:p-4 overflow-hidden relative">
             
-            {/* Add Item Modal */}
+            {/* Add/Edit Item Modal */}
             {showAddModal && (
                 <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-                    <div className="bg-white rounded-2xl p-6 w-full max-w-sm shadow-xl animate-in zoom-in-95 duration-200">
-                        <h3 className="text-lg font-bold text-charcoal mb-4">
-                            Add New {showAddModal === 'species' ? 'Species' : 'Variant'}
-                        </h3>
+                    <div className="bg-white rounded-2xl p-6 w-full max-w-sm shadow-xl animate-in zoom-in-95 duration-200" onClick={e => e.stopPropagation()}>
+                        <div className="flex justify-between items-center mb-4">
+                            <h3 className="text-lg font-bold text-charcoal">
+                                {modalMode === 'add' ? 'Add New' : 'Edit'} {showAddModal === 'species' ? 'Species' : 'Variant'}
+                            </h3>
+                            {modalMode === 'edit' && (
+                                <button onClick={handleDeleteItem} className="text-red-400 hover:text-red-600 text-xs font-bold px-2 py-1 rounded hover:bg-red-50">
+                                    🗑️ Delete
+                                </button>
+                            )}
+                        </div>
+                        
                         <input
                             type="text"
                             autoFocus
                             placeholder={showAddModal === 'species' ? "Species Name (e.g. Tree Frog)..." : "Variant Name (e.g. Amazonian)..."}
                             value={newItemName}
                             onChange={(e) => setNewItemName(e.target.value)}
-                            onKeyDown={(e) => e.key === 'Enter' && handleAddItem()}
+                            onKeyDown={(e) => e.key === 'Enter' && handleSaveItem()}
                             className="w-full p-3 bg-mint rounded-xl border-none focus:ring-2 focus:ring-coral mb-4"
                         />
 
@@ -189,10 +277,10 @@ window.CreateView = function({ onSaved }) {
                                 Cancel
                             </button>
                             <button 
-                                onClick={handleAddItem}
+                                onClick={handleSaveItem}
                                 className="flex-1 py-2 bg-coral text-white font-bold rounded-lg hover:bg-orange-600"
                             >
-                                Add +
+                                {modalMode === 'add' ? 'Add +' : 'Save Changes'}
                             </button>
                         </div>
                     </div>
@@ -229,7 +317,14 @@ window.CreateView = function({ onSaved }) {
                             <div>
                                 <div className="flex justify-between items-center mb-1">
                                     <label className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">Species</label>
-                                    <button onClick={() => setShowAddModal('species')} className="text-coral hover:text-orange-700 text-xs font-bold">+ New Species</button>
+                                    <div className="flex gap-2">
+                                        <button onClick={() => openModal('species', 'edit')} className="text-gray-400 hover:text-charcoal text-[10px] md:text-xs font-bold flex items-center gap-1 bg-gray-50 px-2 py-0.5 rounded-full hover:bg-gray-100 transition-colors" title="Edit current species">
+                                            ✏️ Edit
+                                        </button>
+                                        <button onClick={() => openModal('species', 'add')} className="text-coral hover:text-orange-700 text-[10px] md:text-xs font-bold flex items-center gap-1 bg-orange-50 px-2 py-0.5 rounded-full hover:bg-orange-100 transition-colors">
+                                            + New
+                                        </button>
+                                    </div>
                                 </div>
                                 <select 
                                     value={selectedSpecies} 
@@ -245,7 +340,10 @@ window.CreateView = function({ onSaved }) {
                                 <div>
                                     <div className="flex justify-between items-center mb-1">
                                         <label className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">Variant</label>
-                                        <button onClick={() => setShowAddModal('variant')} className="text-coral hover:text-orange-700 text-xs font-bold px-1 rounded hover:bg-orange-100">+</button>
+                                        <div className="flex gap-1">
+                                            <button onClick={() => openModal('variant', 'edit')} className="text-gray-400 hover:text-charcoal text-[10px] font-bold px-1 rounded hover:bg-gray-100" title="Edit current variant">✏️</button>
+                                            <button onClick={() => openModal('variant', 'add')} className="text-coral hover:text-orange-700 text-[10px] font-bold px-1 rounded hover:bg-orange-100">+</button>
+                                        </div>
                                     </div>
                                     <select 
                                         value={selectedVariant} 
