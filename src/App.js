@@ -4,6 +4,22 @@ window.App = function() {
     const GalleryView = window.GalleryView;
 
     const [view, setView] = useState('create'); // 'create' | 'gallery'
+    const [remixData, setRemixData] = useState(null);
+
+    const handleRemix = (card) => {
+        setRemixData(card);
+        setView('create');
+    };
+
+    const handleCreateClick = () => {
+        setRemixData(null);
+        setView('create');
+    };
+
+    const handleSaved = () => {
+        setRemixData(null);
+        setView('gallery');
+    };
 
     return (
         <div className="h-screen w-full flex flex-col overflow-hidden bg-cream">
@@ -12,7 +28,7 @@ window.App = function() {
                 <div className="max-w-6xl mx-auto px-4 h-14 md:h-16 flex items-center justify-between">
                     <div 
                         className="flex items-center gap-2 cursor-pointer shrink-0" 
-                        onClick={() => setView('create')}
+                        onClick={handleCreateClick}
                     >
                         <span className="text-2xl">🦁</span>
                         <h1 className="hidden sm:block text-xl font-bold tracking-tight text-charcoal">Creature Cards</h1>
@@ -21,7 +37,7 @@ window.App = function() {
                     
                     <nav className="flex items-center gap-1 md:gap-4">
                         <button 
-                            onClick={() => setView('create')}
+                            onClick={handleCreateClick}
                             className={`px-3 md:px-4 py-2 text-sm md:text-base rounded-full font-semibold transition-colors
                                 ${view === 'create' ? 'bg-lavender text-charcoal' : 'text-gray-500 hover:bg-gray-50'}`}
                         >
@@ -40,8 +56,8 @@ window.App = function() {
 
             {/* Main Content */}
             <main className="flex-1 min-h-0 relative w-full max-w-6xl mx-auto overflow-hidden">
-                {view === 'create' && <CreateView onSaved={() => setView('gallery')} />}
-                {view === 'gallery' && <GalleryView />}
+                {view === 'create' && <CreateView onSaved={handleSaved} initialData={remixData} />}
+                {view === 'gallery' && <GalleryView onRemix={handleRemix} />}
             </main>
 
             {/* Footer */}

@@ -1,4 +1,4 @@
-window.GalleryView = function() {
+window.GalleryView = function({ onRemix }) {
     const { useEffect, useState, useRef } = window.React;
     const { getCards, subscribeToCards, deleteCard } = window.Storage;
     const Card = window.Card;
@@ -105,6 +105,7 @@ window.GalleryView = function() {
                     expanded={true} 
                     onClick={() => setSelectedCard(null)} 
                     onDelete={handleDelete}
+                    onRemix={onRemix}
                 />
             )}
         </div>

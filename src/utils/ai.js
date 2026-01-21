@@ -35,7 +35,26 @@ window.AI.generateCreatureDescription = async function(species, variant, details
     }
 };
 
-window.AI.generateCreatureImage = async function(visualPrompt, style = "") {
+async function urlToDataUrl(url) {
+    try {
+        // Handle proxying if needed, but usually websim urls work directly or via fetch
+        // Adding a timestamp to bypass simple cache issues if any
+        const fetchUrl = url.includes('?') ? `${url}&t=${Date.now()}` : `${url}?t=${Date.now()}`;
+        const response = await fetch(fetchUrl);
+        const blob = await response.blob();
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(reader.result);
+            reader.onerror = reject;
+            reader.readAsDataURL(blob);
+        });
+    } catch (e) {
+        console.error("Failed to convert url to data url", e);
+        return null;
+    }
+}
+
+window.AI.generateCreatureImage = async function(visualPrompt, style = "", inputImageUrl = null) {
     try {
         let finalPrompt = visualPrompt;
 
@@ -47,12 +66,24 @@ window.AI.generateCreatureImage = async function(visualPrompt, style = "") {
             finalPrompt = `${prefix}${visualPrompt}${suffix}`;
         }
 
-        const result = await websim.imageGen({
+        const options = {
             prompt: finalPrompt,
             aspect_ratio: "1:1",
             width: 512,
             height: 512
-        });
+        };
+
+        if (inputImageUrl) {
+            const dataUrl = await urlToDataUrl(inputImageUrl);
+            if (dataUrl) {
+                options.image_inputs = [{ url: dataUrl }];
+                // Strength defines how much generated image can deviate from input. 
+                // 0.65 allows for remixing while keeping composition context.
+                options.strength = 0.65; 
+            }
+        }
+
+        const result = await websim.imageGen(options);
         return result.url;
     } catch (error) {
         console.error("AI Image Generation Failed:", error);

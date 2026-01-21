@@ -7,7 +7,7 @@ const IMAGE_STYLES = [
     "Coloring Book (B&W Outline)"
 ];
 
-window.CreateView = function({ onSaved }) {
+window.CreateView = function({ onSaved, initialData }) {
     const { useState, useEffect } = window.React;
     const { generateCreatureDescription, generateCreatureImage } = window.AI;
     const { saveCard, getSpeciesData, saveSpeciesData } = window.Storage;
@@ -19,10 +19,33 @@ window.CreateView = function({ onSaved }) {
     
     const [imageStyle, setImageStyle] = useState(IMAGE_STYLES[0]);
     const [details, setDetails] = useState("");
+    const [sourceImage, setSourceImage] = useState(null);
+
     const [loadingStep, setLoadingStep] = useState(0); 
     const [generatedData, setGeneratedData] = useState(null);
     const [error, setError] = useState(null);
     const [activeTab, setActiveTab] = useState('edit');
+
+    // Populate from Remix data if available
+    useEffect(() => {
+        if (initialData && speciesList.length > 0) {
+            // Attempt to match species
+            const speciesExists = speciesList.some(s => s.name === initialData.species);
+            if (speciesExists) {
+                setSelectedSpecies(initialData.species);
+                // Delay setting variant slightly to bypass the validation effect below
+                setTimeout(() => {
+                    const species = speciesList.find(s => s.name === initialData.species);
+                    if (species && species.variants.includes(initialData.breed || initialData.variant)) {
+                        setSelectedVariant(initialData.breed || initialData.variant);
+                    }
+                }, 50);
+            }
+            
+            setDetails(initialData.description || "");
+            setSourceImage(initialData.imageUrl);
+        }
+    }, [initialData, speciesList]);
 
     // Modal state for adding new species/variant
     const [showAddModal, setShowAddModal] = useState(null); // 'species' | 'variant' | null
@@ -59,7 +82,7 @@ window.CreateView = function({ onSaved }) {
         } else {
             setSelectedVariant("");
         }
-    }, [selectedSpecies, speciesList, selectedVariant]);
+    }, [selectedSpecies, speciesList]); // Removed selectedVariant dependency to prevent overwriting remix data
 
     const getCurrentVariants = () => {
         const species = speciesList.find(s => s.name === selectedSpecies);
@@ -196,11 +219,15 @@ window.CreateView = function({ onSaved }) {
             const textData = await generateCreatureDescription(selectedSpecies, selectedVariant, details, imageStyle, speciesContext);
             setGeneratedData({ ...textData, species: selectedSpecies, variant: selectedVariant, imageUrl: null });
             setLoadingStep(2);
-            const imageUrl = await generateCreatureImage(textData.visual_prompt, imageStyle);
+            
+            // Generate image, passing sourceImage if it exists (for remixing)
+            const imageUrl = await generateCreatureImage(textData.visual_prompt, imageStyle, sourceImage);
+            
             setGeneratedData(prev => ({ ...prev, imageUrl }));
             setLoadingStep(0);
         } catch (err) {
-            setError(err.message);
+            console.error(err);
+            setError(err.message || "Generation failed");
             setLoadingStep(0);
             setActiveTab('edit'); 
         }
@@ -373,8 +400,25 @@ window.CreateView = function({ onSaved }) {
                                     value={details}
                                     onChange={(e) => setDetails(e.target.value.slice(0, 300))}
                                     placeholder="E.g. Magical, loves sparkles, wears a tiny hat..."
-                                    className="w-full h-24 md:h-32 p-3 bg-mint rounded-lg border-none focus:ring-2 focus:ring-coral resize-none text-sm placeholder-gray-400"
+                                    className="w-full h-20 md:h-24 p-3 bg-mint rounded-lg border-none focus:ring-2 focus:ring-coral resize-none text-sm placeholder-gray-400 mb-2"
                                 />
+                                
+                                {sourceImage && (
+                                    <div className="bg-lavender/50 rounded-lg p-2 flex items-center gap-3 border border-lavender">
+                                        <img src={sourceImage} className="w-10 h-10 rounded-md object-cover bg-white" />
+                                        <div className="flex-1">
+                                            <div className="text-[10px] font-bold text-charcoal uppercase">Remixing Source</div>
+                                            <div className="text-[10px] text-gray-500">Image will guide generation</div>
+                                        </div>
+                                        <button 
+                                            onClick={() => setSourceImage(null)}
+                                            className="text-gray-400 hover:text-red-400 p-1"
+                                            title="Remove source image"
+                                        >
+                                            ✕
+                                        </button>
+                                    </div>
+                                )}
                                 <div className="text-right text-[10px] text-gray-400 mt-1">{300 - details.length} chars left</div>
                             </div>
                         </div>
@@ -386,7 +430,7 @@ window.CreateView = function({ onSaved }) {
                                 className={`w-full py-3 rounded-xl font-bold shadow-md transition-all active:scale-95 flex items-center justify-center gap-2
                                     ${loadingStep > 0 ? 'bg-gray-100 text-gray-400' : 'bg-coral text-white hover:bg-orange-600'}`}
                             >
-                                {loadingStep === 0 ? '✨ Generate' : 'Creating Magic...'}
+                                {loadingStep === 0 ? (sourceImage ? '🎨 Remix & Generate' : '✨ Generate') : 'Creating Magic...'}
                             </button>
                             {error && <div className="text-red-500 text-xs text-center mt-2">{error}</div>}
                         </div>

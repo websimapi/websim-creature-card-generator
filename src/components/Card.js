@@ -1,4 +1,4 @@
-window.Card = function({ data, expanded = false, onClick, onDelete }) {
+window.Card = function({ data, expanded = false, onClick, onDelete, onRemix }) {
     const React = window.React;
     const { useState } = React;
     // Data backwards compatibility: 'breed' might be breed or variant. 'species' might not exist on old cards.
@@ -186,6 +186,17 @@ window.Card = function({ data, expanded = false, onClick, onDelete }) {
                             >
                                 🖨️ Print Card
                             </button>
+                            {onRemix && (
+                                <button 
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        onRemix(data);
+                                    }}
+                                    className="flex-1 min-w-[120px] bg-lavender text-charcoal py-2 md:py-3 rounded-lg font-bold text-center text-sm md:text-base hover:bg-purple-200 transition-colors shadow-sm"
+                                >
+                                    🎨 Remix
+                                </button>
+                            )}
                             {onDelete && (
                                 <button 
                                     onClick={(e) => {
