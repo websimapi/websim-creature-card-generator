@@ -5,19 +5,46 @@ window.App = function() {
 
     const [view, setView] = useState('create'); // 'create' | 'gallery'
     const [remixData, setRemixData] = useState(null);
+    
+    // Persistent draft state to prevent losing settings when switching views
+    const [draft, setDraft] = useState({
+        species: "",
+        variant: "",
+        style: "Digital Painting",
+        details: "",
+        sourceImage: null,
+        sourceDescription: "",
+        includeSourceDescription: true
+    });
 
     const handleRemix = (card) => {
         setRemixData(card);
+        // When remixing, we update the draft to match the card being remixed
+        setDraft({
+            species: card.species || "",
+            variant: card.breed || card.variant || "",
+            style: "Digital Painting",
+            details: card.prompt_details || "",
+            sourceImage: card.imageUrl,
+            sourceDescription: card.description || "",
+            includeSourceDescription: true
+        });
         setView('create');
     };
 
     const handleCreateClick = () => {
-        setRemixData(null);
-        setView('create');
+        // Only clear if we aren't already on the create view
+        // This allows clicking the logo/Create button to act as a "Back to Design"
+        if (view !== 'create') {
+            setRemixData(null);
+            setView('create');
+        }
     };
 
     const handleSaved = () => {
         setRemixData(null);
+        // We can choose to clear draft here or keep it. Let's clear the source image at least.
+        setDraft(prev => ({ ...prev, sourceImage: null, sourceDescription: "", details: "" }));
         setView('gallery');
     };
 
@@ -56,7 +83,14 @@ window.App = function() {
 
             {/* Main Content */}
             <main className="flex-1 min-h-0 relative w-full max-w-6xl mx-auto overflow-hidden">
-                {view === 'create' && <CreateView onSaved={handleSaved} initialData={remixData} />}
+                {view === 'create' && (
+                    <CreateView 
+                        onSaved={handleSaved} 
+                        initialData={remixData} 
+                        draft={draft}
+                        setDraft={setDraft}
+                    />
+                )}
                 {view === 'gallery' && <GalleryView onRemix={handleRemix} />}
             </main>
 

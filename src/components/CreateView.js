@@ -7,7 +7,7 @@ const IMAGE_STYLES = [
     "Coloring Book (B&W Outline)"
 ];
 
-window.CreateView = function({ onSaved, initialData }) {
+window.CreateView = function({ onSaved, initialData, draft, setDraft }) {
     const { useState, useEffect } = window.React;
     const { generateCreatureDescription, generateCreatureImage } = window.AI;
     const { saveCard, getSpeciesData, saveSpeciesData } = window.Storage;
@@ -16,56 +16,40 @@ window.CreateView = function({ onSaved, initialData }) {
     const PreviewArea = window.PreviewArea;
 
     const [speciesList, setSpeciesList] = useState([]);
-    const [selectedSpecies, setSelectedSpecies] = useState("");
-    const [selectedVariant, setSelectedVariant] = useState("");
     
-    const [imageStyle, setImageStyle] = useState(IMAGE_STYLES[0]);
-    const [details, setDetails] = useState("");
-    const [sourceImage, setSourceImage] = useState(null);
-    const [sourceDescription, setSourceDescription] = useState("");
-    const [includeSourceDescription, setIncludeSourceDescription] = useState(true);
+    // Derived state from draft for cleaner code, using setDraft for updates
+    const selectedSpecies = draft.species;
+    const setSelectedSpecies = (val) => setDraft(prev => ({ ...prev, species: val }));
+    
+    const selectedVariant = draft.variant;
+    const setSelectedVariant = (val) => setDraft(prev => ({ ...prev, variant: val }));
+    
+    const imageStyle = draft.style;
+    const setImageStyle = (val) => setDraft(prev => ({ ...prev, style: val }));
+    
+    const details = draft.details;
+    const setDetails = (val) => setDraft(prev => ({ ...prev, details: val }));
+    
+    const sourceImage = draft.sourceImage;
+    const setSourceImage = (val) => setDraft(prev => ({ ...prev, sourceImage: val }));
+    
+    const sourceDescription = draft.sourceDescription;
+    const setSourceDescription = (val) => setDraft(prev => ({ ...prev, sourceDescription: val }));
+    
+    const includeSourceDescription = draft.includeSourceDescription;
+    const setIncludeSourceDescription = (val) => setDraft(prev => ({ ...prev, includeSourceDescription: val }));
 
     const [loadingStep, setLoadingStep] = useState(0); 
     const [generatedData, setGeneratedData] = useState(null);
     const [error, setError] = useState(null);
     const [activeTab, setActiveTab] = useState('edit');
 
-    // Populate from Remix data if available
-    useEffect(() => {
-        if (initialData && speciesList.length > 0) {
-            // Attempt to match species
-            const speciesExists = speciesList.some(s => s.name === initialData.species);
-            if (speciesExists) {
-                setSelectedSpecies(initialData.species);
-                // Delay setting variant slightly to bypass the validation effect below
-                setTimeout(() => {
-                    const species = speciesList.find(s => s.name === initialData.species);
-                    if (species && species.variants.includes(initialData.breed || initialData.variant)) {
-                        setSelectedVariant(initialData.breed || initialData.variant);
-                    }
-                }, 50);
-            }
-            
-            // Remix Mode setup:
-            setSourceDescription(initialData.description || "");
-            setIncludeSourceDescription(true);
-            setDetails(initialData.prompt_details || ""); // Populate with original prompt if available
-            setSourceImage(initialData.imageUrl);
-        }
-    }, [initialData, speciesList]);
-
-    // Modal state for adding new species/variant
-    const [showAddModal, setShowAddModal] = useState(null); // 'species' | 'variant' | null
-    // removed local state for newItemName/Context - managed by EditModal now
-    const [modalInitialName, setModalInitialName] = useState("");
-    const [modalInitialContext, setModalInitialContext] = useState("");
-    const [modalMode, setModalMode] = useState('add'); // 'add' | 'edit'
-
+    // Sync draft with species list if species is empty
     useEffect(() => {
         const loadSpecies = async () => {
             const data = await getSpeciesData();
             setSpeciesList(data);
-            if (data.length > 0) {
+            if (data.length > 0 && !draft.species) {
                 setSelectedSpecies(data[0].name);
                 if (data[0].variants.length > 0) {
                     setSelectedVariant(data[0].variants[0]);
@@ -75,8 +59,16 @@ window.CreateView = function({ onSaved, initialData }) {
         loadSpecies();
     }, []);
 
+    // Modal state for adding new species/variant
+    const [showAddModal, setShowAddModal] = useState(null); // 'species' | 'variant' | null
+    // removed local state for newItemName/Context - managed by EditModal now
+    const [modalInitialName, setModalInitialName] = useState("");
+    const [modalInitialContext, setModalInitialContext] = useState("");
+    const [modalMode, setModalMode] = useState('add'); // 'add' | 'edit'
+
     // Update variant when species changes (robustly)
     useEffect(() => {
+        if (!selectedSpecies || speciesList.length === 0) return;
         const species = speciesList.find(s => s.name === selectedSpecies);
         if (species) {
             // Only change variant if current selection is invalid for this species
@@ -90,7 +82,7 @@ window.CreateView = function({ onSaved, initialData }) {
         } else {
             setSelectedVariant("");
         }
-    }, [selectedSpecies, speciesList]); // Removed selectedVariant dependency to prevent overwriting remix data
+    }, [selectedSpecies, speciesList]);
 
     // removed function getCurrentVariants() {} - moved to DesignForm
 
